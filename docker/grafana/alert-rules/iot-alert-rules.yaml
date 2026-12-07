@@ -66,7 +66,7 @@ groups:
               model:
                 editorMode: code
                 exemplar: false
-                expr: "(time() - iot_last_message_timestamp_seconds > bool 60)\r\nor on() (up{job=\"mqtt-consumer\"} * 0)"
+                expr: "(time() - iot_last_message_timestamp_seconds{job=\"mqtt-consumer\"} > bool 60)\r\nor on() (up{job=\"mqtt-consumer\"} * 0)"
                 instant: true
                 intervalMs: 1000
                 legendFormat: __auto
@@ -101,8 +101,6 @@ groups:
           noDataState: NoData
           execErrState: Error
           for: 30s
-          annotations: {}
-          labels: {}
           isPaused: false
           notification_settings:
             receiver: MQTT IoT Alerts
@@ -152,6 +150,164 @@ groups:
           noDataState: NoData
           execErrState: Error
           for: 30s
+          isPaused: false
+          notification_settings:
+            receiver: MQTT IoT Alerts
+        - uid: ag5dzno7rzyf4a
+          title: IoT MQTT Authentication Failures
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: sum(increase(iot_mqtt_security_events_total{job="mqtt-security-monitor",event_type="authentication_failure"}[5m])) or vector(0)
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 3
+                        type: gte
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 30s
+          annotations:
+            description: At least 3 MQTT authentication failures detected within 5 minutes.
+            summary: Multiple MQTT authentication failures detected
+          isPaused: false
+          notification_settings:
+            receiver: MQTT IoT Alerts
+        - uid: fg5e649q9vif4a
+          title: IoT Security Monitor Down
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: up{job="mqtt-security-monitor"} == bool 0
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0.5
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 30s
+          annotations:
+            description: |-
+                Prometheus cannot scrape the MQTT Security Monitor.
+                Security event collection may be interrupted.
+            summary: MQTT Security Monitor is down
+          isPaused: false
+          notification_settings:
+            receiver: MQTT IoT Alerts
+        - uid: cg6kzrfseornkc
+          title: IoT Security Monitor Errors
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: increase(iot_mqtt_security_monitor_errors_total{job="mqtt-security-monitor"}[5m])
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 30s
+          annotations:
+            description: The MQTT Security Monitor encountered processing errors within the last 5 minutes. Check log file access, permissions and collector functionality.
+            summary: MQTT Security Monitor processing errors detected
           isPaused: false
           notification_settings:
             receiver: MQTT IoT Alerts

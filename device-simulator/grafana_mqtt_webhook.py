@@ -76,6 +76,21 @@ def grafana_alert():
         MQTT_TOPIC,
     )
 
+    for alert in message["alerts"]:
+        if not isinstance(alert, dict):
+            continue
+
+        labels = alert.get("labels")
+
+        if not isinstance(labels, dict):
+            labels = {}
+
+        app.logger.info(
+            "Alert name=%r status=%r",
+            labels.get("alertname", "unknown"),
+            alert.get("status", "unknown"),
+        )
+
     return jsonify({"status": "published"}), 200
 
 

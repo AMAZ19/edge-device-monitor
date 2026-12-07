@@ -49,6 +49,12 @@ jobs:
             docker/grafana/dashboards/iot-monitoring.json \
             > /dev/null
 
+      - name: Validate MQTT Security dashboard
+        run: |
+          python3 -m json.tool \
+            docker/grafana/dashboards/mqtt-security.json \
+            > /dev/null
+
       - name: Validate Docker Compose
         env:
           POSTGRES_USER: ci_user
@@ -92,6 +98,13 @@ jobs:
           docker build \
             -f device-simulator/Dockerfile.webhook \
             -t edge-device-webhook:ci \
+            device-simulator/
+
+      - name: Build security monitor image
+        run: |
+          docker build \
+            -f device-simulator/Dockerfile.security-monitor \
+            -t edge-device-security-monitor:ci \
             device-simulator/
 
   mqtt-security-integration:

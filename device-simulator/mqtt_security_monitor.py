@@ -132,6 +132,20 @@ def follow_security_log(log_path, poll_interval=1.0, stop_event=None):
             time.sleep(poll_interval)
 
 
+def initialize_security_metrics():
+    """Initialize known security event counters."""
+    from metrics import MQTT_SECURITY_EVENTS
+
+    for event_type in (
+        "authentication_failure",
+        "tls_failure",
+        "connection_attempt",
+    ):
+        MQTT_SECURITY_EVENTS.labels(
+            event_type=event_type
+        )
+
+
 def main():
     import os
 
@@ -146,6 +160,7 @@ def main():
         os.getenv("METRICS_PORT", "8001")
     )
 
+    initialize_security_metrics()
     start_metrics_server(metrics_port)
 
     print(

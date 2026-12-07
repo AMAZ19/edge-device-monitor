@@ -120,7 +120,7 @@ The Python components include automated tests covering:
 - CLI JSON output and command options
 - CLI argument validation and database error handling
 
-Latest verified results:
+Historical test results (before security extensions):
 
 - 54 passing tests; storage tests use isolated temporary databases
 - 78% statement coverage of the MQTT consumer
@@ -172,15 +172,14 @@ notification through MQTT.
 
 ### Monitor MQTT Alerts
 
-Run:
-
-    mosquitto_sub -h localhost -t 'iot/device/alerts' -v
+The secured deployment requires port 8883,
+a trusted CA certificate and valid MQTT credentials.
 
 ### Security
 
 Database credentials are stored in local environment files.
-The MQTT broker currently listens on localhost.
-Production deployments should use MQTT authentication and TLS.
+The secured MQTT deployment uses TLS on port 8883
+and requires authentication.
 
 ## Monitoring and Alerting
 
@@ -226,3 +225,157 @@ contact-point test notification.
 
 The Grafana URL assumes the appropriate VM port forwarding
 when accessing the stack from a Windows host.
+
+## MQTT Security and Security Monitoring
+
+### Secure MQTT Communication
+
+The secured deployment uses Mosquitto with:
+
+- MQTT over TLS on port 8883
+- Username and password authentication
+- Anonymous access disabled
+- A locally managed certificate authority (CA)
+- Server certificate and hostname verification
+- TLS 1.2 or higher
+- Certificate rotation and monitoring
+
+Certificate private keys and credentials must not be
+committed to the repository.
+
+Start the secured stack using both Compose files:
+
+    docker compose -f compose.yaml -f compose.tls.yaml up -d
+
+The TLS override is required for the secured deployment.
+
+### Security Architecture
+
+The MQTT Security Monitor reads Mosquitto security logs
+and exposes Prometheus metrics on port 8001.
+
+The collector detects:
+
+- MQTT authentication failures
+- TLS failures
+- MQTT connection attempts
+- Security log processing errors
+
+Known security event counters are initialized at startup.
+This allows Prometheus to establish a zero baseline before
+the first security event, provided an initial scrape occurs.
+
+### Security Metrics
+
+| Metric | Description |
+| --- | --- |
+| iot_mqtt_security_events_total | Security events by event type |
+| iot_mqtt_security_last_event_timestamp_seconds | Last security event timestamp |
+| iot_mqtt_security_monitor_errors_total | Security log processing errors |
+| up | Prometheus scrape availability |
+
+The Prometheus job is mqtt-security-monitor.
+
+### MQTT Security Dashboard
+
+The Grafana security dashboard provides four panels:
+
+- Authentication Failures
+- Connection Attempts
+- Security Events Rate
+- Security Monitor Errors
+
+Dashboard definition:
+
+    docker/grafana/dashboards/mqtt-security.json
+
+### Grafana Alert Rules
+
+| Alert | Condition | Pending |
+| --- | --- | --- |
+| IoT Consumer Down | Consumer unavailable | 1m |
+| IoT Telemetry Missing | Telemetry age > 60s | 30s |
+| IoT PostgreSQL Storage Stalled | Last database write age > 60s | 30s |
+| IoT MQTT Authentication Failures | Estimated increase >= 3 within 5m | 30s |
+| IoT Security Monitor Down | Security monitor scrape unavailable | 30s |
+| IoT Security Monitor Errors | Error counter increase > 0 within 5m | 30s |
+
+Evaluation interval: 30 seconds.
+
+Contact point: MQTT IoT Alerts
+
+The exported alert definitions are version-controlled in:
+
+    docker/grafana/alert-rules/iot-alert-rules.yaml
+
+The export does not automatically provision alert rules
+or recreate contact-point credentials.
+
+### MQTT Alert Webhook
+
+Grafana sends authenticated HTTP notifications to the
+MQTT webhook, which publishes JSON alert payloads to
+the topic iot/device/alerts.
+
+The webhook uses:
+
+- MQTT TLS and authentication
+- HTTP token authentication
+- MQTT QoS 1
+- Non-retained alert messages
+- HTTP error handling for failed MQTT publication
+- Logging of individual alert names and statuses
+
+Both firing and resolved notifications are supported.
+
+### Automated Testing and CI/CD
+
+GitHub Actions provides four validation jobs:
+
+- python-tests
+- config-validation
+- docker-build
+- mqtt-security-integration
+
+The pipeline covers Python tests, dashboard JSON validation,
+Docker Compose configuration, container image builds,
+and MQTT TLS and authentication integration tests.
+
+Run the local Python test suite:
+
+    device-simulator/.venc/bin/python -m pytest device-simulator/ -q
+
+Latest locally verified results:
+
+- 105 passed
+- 8 skipped
+
+The skipped integration tests require a configured test broker.
+The CI integration job is designed to provide this environment.
+
+### Security Alert Verification
+
+Verified on December 7, 2026:
+
+| Test | Firing | MQTT Publish | Recovery |
+| --- | --- | --- | --- |
+| MQTT authentication failures | PASS | PASS | PASS |
+| Security monitor unavailable | PASS | PASS | PASS |
+| Security monitor processing errors | PASS | PASS | PASS |
+| DatasourceNoData | PASS | PASS | PASS |
+
+Successful webhook requests returned HTTP 200.
+
+### Known Limitations
+
+- Exact authentication threshold equality was not tested.
+- Exact alert reaction times were not measured.
+- Prometheus increase() may return extrapolated values.
+- Notification delivery depends on Grafana grouping intervals.
+- Independent MQTT subscriber reception was not verified.
+- Alert definitions are not automatically provisioned.
+- The updated telemetry-missing rule still requires a dedicated failure test.
+- Security events generated while the collector is stopped
+  may not be replayed after restart.
+- The webhook uses the Flask development server in this lab.
+- Production deployment requires additional hardening.
